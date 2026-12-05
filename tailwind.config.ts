@@ -10,7 +10,7 @@ const config: Config = {
         ink: "#17251C",
         muted: "#738077",
       },
-      fontFamily: { sans: ["var(--font-geist-sans)", "system-ui", "sans-serif"] },
+      fontFamily: { sans: ["system-ui", "-apple-system", "Segoe UI", "sans-serif"] },
       borderRadius: { '4xl': '2rem' },
     },
   },
