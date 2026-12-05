@@ -57,7 +57,7 @@ All responses are `{ success, message, data }`. Auth uses an HTTP-only cookie (`
 | Forests | `GET /api/forests`, `POST /api/forests`, `GET /api/forests/:id`, `POST /api/forests/:id/join` |
 | Stories | `GET /api/stories`, `POST /api/stories`, `GET /api/stories/:id` |
 | Other | `GET /api/leaderboard`, `GET /api/stats`, `GET /api/species`, `POST /api/contact`, `GET /api/notifications`, `POST /api/notifications/:id/read`, `GET|PATCH /api/users/me`, `GET /api/users/:id` |
-| Admin | `GET /api/admin/analytics`, `GET /api/admin/users`, `PATCH /api/admin/trees/:id/verify`, `GET /api/admin/verifications`, `GET|PATCH /api/admin/adoptions[/:id]`, `GET /api/admin/missions`, `PATCH /api/admin/settings/xp-rules`, `PATCH /api/admin/stories/:id/moderate` |
+| Admin | `GET /api/admin/analytics`, `GET /api/admin/users`, `PATCH /api/admin/users/:id` (role change / suspend), `PATCH /api/admin/trees/:id/verify`, `GET /api/admin/verifications`, `GET|PATCH /api/admin/adoptions[/:id]`, `GET|POST /api/admin/missions`, `PATCH /api/admin/settings/xp-rules`, `PATCH /api/admin/stories/:id/moderate` |
 
 ### Gamification
 
@@ -101,3 +101,11 @@ ami-gach/
 
 - A MongoDB Atlas URI for live data (demo mode works without it).
 - GitHub + Vercel connection to push and deploy (no tokens are stored in this repo).
+
+## Known gaps (not built in this MVP)
+
+Documented, not silently missing — left out deliberately for a follow-up phase:
+
+4. **Reports list** — the `Report` model and `GET /api/admin/verifications` exist, but `/admin/reports` has no working reports list UI yet.
+5. **Verification-history UI** — verification decisions are recorded (`VerificationHistory`, `GET /api/admin/verifications`), but there is no per-tree history view in the admin panel yet.
+6. **Moderator UI** — moderators can moderate stories via `PATCH /api/admin/stories/:id/moderate`, but there is no separate moderator dashboard; moderation currently happens from the admin stories page.

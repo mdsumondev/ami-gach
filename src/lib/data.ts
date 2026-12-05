@@ -118,6 +118,11 @@ export async function listStories() {
   if (await hasDb()) { await connectDB(); return clean(await Story.find({ moderationStatus: "approved", visibility: "public" }).populate("author", "name").sort({ createdAt: -1 }).lean()); }
   return store.stories.filter((s) => s.moderationStatus === "approved").map((s) => ({ ...s, author: { name: store.users.find((u) => u.id === s.authorId)?.name || "Community" } }));
 }
+// Admin moderation queue: pending + approved + rejected stories (DB or demo store).
+export async function listStoriesAdmin() {
+  if (await hasDb()) { await connectDB(); return clean(await Story.find({}).populate("author", "name").sort({ createdAt: -1 }).lean()); }
+  return store.stories.map((s) => ({ ...s, author: { name: store.users.find((u) => u.id === s.authorId)?.name || "Community" } }));
+}
 export async function getLeaderboard(limit = 20) {
   if (await hasDb()) {
     await connectDB();
@@ -280,7 +285,7 @@ export async function adminAnalytics() {
 }
 export async function listAllUsers() {
   if (await hasDb()) { await connectDB(); return clean(await User.find().sort({ createdAt: -1 }).select("-passwordHash").lean()); }
-  return store.users.map(userPublic);
+  return store.users.map((u) => ({ ...userPublic(u), suspended: u.suspended }));
 }
 export async function listPendingTrees() {
   const r = await listTrees({ verification: "pending", limit: 50, page: 1 });
