@@ -1,7 +1,7 @@
 // Server-side data layer. Uses MongoDB when MONGODB_URI is set, otherwise the in-memory DEMO store.
 // Pages call these functions directly (no localhost fetch), so builds and demo mode both work.
 import { hasDb, connectDB } from "./db";
-import { User, Tree, TreeSpecies, Mission, CommunityForest, ForestMembership, Story, TreeUpdate, TreeAdoption, XPTransaction, UserAchievement, Achievement, Notification, VerificationHistory, PlatformSetting, ContactMessage } from "./models";
+import { User, Tree, TreeSpecies, Mission, UserMission, CommunityForest, ForestMembership, Story, TreeUpdate, TreeAdoption, XPTransaction, UserAchievement, Achievement, Notification, VerificationHistory, PlatformSetting, ContactMessage } from "./models";
 import { store, treePublic, nextId, userPublic } from "./store";
 import { DEMO_SPECIES, DEMO_MISSIONS, DEMO_FORESTS, DEMO_STORIES, DEMO_ACHIEVEMENTS, DEMO_USERS } from "./demo";
 import { DEFAULT_XP_RULES, levelForXp, stageForTree } from "./gamification";
@@ -83,6 +83,10 @@ export async function getTreeById(id: string) {
 export async function listMissions() {
   if (await hasDb()) { await connectDB(); return clean(await Mission.find().sort({ createdAt: -1 }).lean()); }
   return DEMO_MISSIONS;
+}
+export async function listMyMissions(userId: string) {
+  if (await hasDb()) { await connectDB(); return clean(await UserMission.find({ user: userId }).populate("mission").lean()); }
+  return store.missionJoins.filter((j) => j.userId === userId).map((j) => ({ ...j, mission: DEMO_MISSIONS.find((m) => m.id === j.missionId) }));
 }
 export async function listForests() {
   if (await hasDb()) {
@@ -175,10 +179,23 @@ export async function getUserAchievements(userId: string) {
 }
 export async function getGarden(userId: string) {
   const trees = await listTrees({ planterId: userId, limit: 50, page: 1 });
+  // In live-DB mode Tree documents carry no careCount, so count verified care
+  // updates per tree — the stage rule is care activity + age, never page visits.
+  let careCounts: Record<string, number> = {};
+  if (await hasDb()) {
+    await connectDB();
+    const ids = (trees.items as Array<Record<string, unknown>>).map((t) => t._id);
+    const counts = await TreeUpdate.aggregate([
+      { $match: { tree: { $in: ids } } },
+      { $group: { _id: "$tree", count: { $sum: 1 } } },
+    ]);
+    for (const c of counts as Array<{ _id: unknown; count: number }>) careCounts[String(c._id)] = c.count;
+  }
   const virtual = (trees.items as Array<Record<string, unknown>>).map((t) => {
     const planted = new Date(String(t.plantingDate));
     const ageDays = Math.max(0, Math.floor((Date.now() - planted.getTime()) / 86400000));
-    return { id: t.id, name: t.name, species: t.species, stage: stageForTree(Number((t as { careCount?: number }).careCount || 0), ageDays), health: t.healthStatus, plantedAt: t.plantingDate, imageUrl: t.imageUrl, xpContributed: (t.verificationStatus === "verified" ? DEFAULT_XP_RULES.firstVerifiedTree : 0) };
+    const careCount = Number((t as { careCount?: number }).careCount ?? careCounts[String(t._id || t.id)] ?? 0);
+    return { id: String(t._id || t.id), name: t.name, species: t.species, stage: stageForTree(careCount, ageDays), health: t.healthStatus, plantedAt: t.plantingDate, imageUrl: t.imageUrl, xpContributed: (t.verificationStatus === "verified" ? DEFAULT_XP_RULES.firstVerifiedTree : 0) };
   });
   return { name: "My Garden", trees: virtual };
 }
